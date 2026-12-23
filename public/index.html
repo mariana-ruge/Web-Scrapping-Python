@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexus — GraphQL Web Scraping Agent Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/flowchart.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">NX</div>
+        <div>
+          <h1>Nexus GraphQL Agent</h1>
+          <span>Autonomous Web Scraping &amp; Visual Workflow Studio</span>
+        </div>
+      </div>
+      <div class="status-pill" id="apiStatus">
+        <span class="status-dot"></span>
+        <span>GraphQL API Ready</span>
+      </div>
+    </header>
+
+    <!-- Agent Control Panel -->
+    <section class="control-panel">
+      <form class="control-form" id="agentForm">
+        <div class="field">
+          <label for="targetUrl">URL Objetivo (Web Scraping)</label>
+          <input
+            type="url"
+            id="targetUrl"
+            placeholder="https://example.com"
+            value="https://example.com"
+            required
+          />
+        </div>
+        <div class="field">
+          <label for="agentGoal">Objetivo del Agente</label>
+          <input
+            type="text"
+            id="agentGoal"
+            placeholder="Extraer estructura DOM, enlaces y métricas SEO"
+            value="Extraer estructura DOM, enlaces y métricas SEO"
+          />
+        </div>
+        <button type="submit" class="btn-primary" id="runBtn">
+          <span>&#9654;</span> Ejecutar Agente
+        </button>
+      </form>
+
+      <div class="presets-row">
+        <span class="presets-label">Ejemplos rápidos:</span>
+        <button type="button" class="preset-chip" data-url="https://example.com">example.com</button>
+        <button type="button" class="preset-chip" data-url="https://graphql.org">graphql.org</button>
+        <button type="button" class="preset-chip" data-url="https://news.ycombinator.com">Hacker News</button>
+        <button type="button" class="preset-chip" data-url="https://en.wikipedia.org/wiki/GraphQL">Wikipedia: GraphQL</button>
+      </div>
+    </section>
+
+    <!-- Interactive Agent Flowchart -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">
+          Diagrama de Flujo del Agente
+          <span class="badge" id="flowStateBadge">IDLE</span>
+        </h2>
+        <span class="badge">GraphQL Query: agentBlueprint</span>
+      </div>
+
+      <div class="flowchart-wrapper">
+        <div class="flowchart-stage" id="flowchartStage">
+          <svg class="flowchart-svg" id="flowchartSvg" viewBox="0 0 960 330" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <linearGradient id="edgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#6366f1" />
+                <stop offset="100%" stop-color="#22d3ee" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+
+      <div class="node-inspector" id="nodeInspector">
+        <div>
+          <div class="inspector-title" id="inspectorTitle">Selecciona un nodo del diagrama</div>
+          <div class="inspector-desc" id="inspectorDesc">Haz clic en cualquier agente del flujo para inspeccionar su rol y telemetría de ejecución.</div>
+        </div>
+        <div class="inspector-time" id="inspectorTime">Esperando ejecución</div>
+      </div>
+    </section>
+
+    <!-- KPI Telemetry Strip -->
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card">
+        <div class="kpi-label">SEO Score</div>
+        <div class="kpi-value" id="kpiSeo">--</div>
+        <div class="kpi-sub">Evaluación semántica</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Encabezados</div>
+        <div class="kpi-value" id="kpiHeadings">--</div>
+        <div class="kpi-sub">H1 / H2 / H3 extraídos</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Enlaces</div>
+        <div class="kpi-value" id="kpiLinks">--</div>
+        <div class="kpi-sub" id="kpiLinksSub">Internos / Externos</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Palabras</div>
+        <div class="kpi-value" id="kpiWords">--</div>
+        <div class="kpi-sub" id="kpiReadTime">Tiempo de lectura</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Latencia Total</div>
+        <div class="kpi-value" id="kpiLatency">--</div>
+        <div class="kpi-sub" id="kpiMode">Modo de scraping</div>
+      </div>
+    </section>
+
+    <!-- Results & GraphQL Inspector -->
+    <section class="card">
+      <div class="tabs-bar">
+        <button type="button" class="tab-btn active" data-tab="insights">Datos Extraídos (Scraping)</button>
+        <button type="button" class="tab-btn" data-tab="graphql">GraphQL Mutation &amp; JSON</button>
+        <button type="button" class="tab-btn" data-tab="schema">GraphQL Schema (SDL)</button>
+        <button type="button" class="tab-btn" data-tab="history">Historial de Ejecuciones</button>
+      </div>
+
+      <div class="tab-panel active" id="tab-insights">
+        <div id="insightsContent" class="empty-state">
+          Ejecuta el agente para visualizar encabezados, enlaces, palabras clave y metadatos extraídos.
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-graphql">
+        <pre class="code-box" id="graphqlOutput">// Ejecuta el agente para ver la Mutation de GraphQL enviada y la respuesta JSON tipada.</pre>
+      </div>
+
+      <div class="tab-panel" id="tab-schema">
+        <pre class="code-box" id="schemaOutput">Cargando GraphQL Schema SDL...</pre>
+      </div>
+
+      <div class="tab-panel" id="tab-history">
+        <div id="historyContent" class="empty-state">Aún no hay ejecuciones registradas en esta sesión.</div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+:root {
+  /* Flat 2D Technical Palette (inspired by vector diagram style) */
+  --bg-base: #192e36;
+  --bg-surface: #1e3b46;
+  --bg-surface-alt: #224c5c;
+  --bg-panel-dark: #14262d;
+
+  /* Crisp Borders */
+  --border-subtle: #355866;
+  --border-strong: #6c8c99;
+  --border-light: #e6eef2;
+
+  /* Typography */
+  --text-primary: #f2f5f7;
+  --text-secondary: #b8cad2;
+  --text-muted: #7f9ca8;
+
+  /* Flat Accents */
+  --accent-coral: #f05a42;
+  --accent-coral-soft: #f79a8b;
+  --accent-teal: #2b6777;
+  --accent-steel: #6c8c99;
+  --accent-success: #4fb99f;
+
+  /* Geometry (2D crisp corners, no 3D shadows) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Fonts */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}

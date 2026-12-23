@@ -1,0 +1,25 @@
+{
+  "name": "nexus-graphql-scraper-agent",
+  "version": "1.0.0",
+  "description": "Autonomous Web Scraping Agent powered by GraphQL with an interactive visual workflow flowchart.",
+  "main": "server/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "keywords": [
+    "graphql",
+    "web-scraping",
+    "ai-agent",
+    "flowchart",
+    "nodejs",
+    "javascript",
+    "html5",
+    "css3"
+  ],
+  "license": "MIT"
+}
