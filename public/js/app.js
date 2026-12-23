@@ -55,7 +55,23 @@ function renderKPIs(run) {
 }
 
 function renderInsights(run) {
-  const { scraped } = run;
+  const { scraped, goalReport } = run;
+
+  const goalMatchesHtml = goalReport?.matches?.length
+    ? goalReport.matches
+        .map(
+          (m) => `
+          <li class="data-item">
+            <div style="overflow:hidden; text-overflow:ellipsis;">
+              <strong>${escapeHtml(m.label)}</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(m.detail)}</div>
+            </div>
+            <span class="tag-level">${escapeHtml(m.type)}</span>
+          </li>`
+        )
+        .join('')
+    : '<li class="data-item">No se encontraron coincidencias específicas para este objetivo.</li>';
+
   const headingsHtml = scraped.headings.length
     ? scraped.headings
         .map(
@@ -89,6 +105,15 @@ function renderInsights(run) {
 
   els.insightsContent.className = '';
   els.insightsContent.innerHTML = `
+    <div class="sub-panel" style="margin-bottom: 16px; border-left: 3px solid var(--accent-coral);">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <h3 style="margin-bottom:0;">Resultado según tu Objetivo</h3>
+        <span class="badge">Estrategia: ${escapeHtml(goalReport?.strategy || 'FULL_ANALYSIS')}</span>
+      </div>
+      <p style="font-weight:700; font-size:0.95rem; margin-bottom:10px;">${escapeHtml(goalReport?.headline || '')}</p>
+      <ul class="data-list">${goalMatchesHtml}</ul>
+    </div>
+
     <div class="sub-panel" style="margin-bottom: 16px;">
       <h3>Metadatos de la Página</h3>
       <p style="font-weight:700; font-size:1rem; margin-bottom:4px;">${escapeHtml(scraped.title)}</p>
@@ -208,7 +233,7 @@ async function init() {
     els.schemaOutput.textContent = data.schemaSDL;
     renderHistory(data.runHistory);
   } catch (error) {
-    els.apiStatus.innerHTML = `<span style="color:#f43f5e;">GraphQL Offline: ${escapeHtml(error.message)}</span>`;
+    els.apiStatus.innerHTML = `<span style="color:#f05a42;">GraphQL Offline: ${escapeHtml(error.message)}</span>`;
   }
 }
 

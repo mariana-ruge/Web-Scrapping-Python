@@ -50,6 +50,19 @@ export const typeDefs = `#graphql
     count: Int!
   }
 
+  type GoalMatch {
+    type: String!
+    label: String!
+    detail: String!
+  }
+
+  type GoalReport {
+    strategy: String!
+    focusTerms: [String!]!
+    headline: String!
+    matches: [GoalMatch!]!
+  }
+
   type ScrapedData {
     url: String!
     statusCode: Int!
@@ -85,6 +98,7 @@ export const typeDefs = `#graphql
     seoScore: Int!
     internalLinks: Int!
     externalLinks: Int!
+    goalReport: GoalReport!
     scraped: ScrapedData!
     steps: [ExecutionStep!]!
   }

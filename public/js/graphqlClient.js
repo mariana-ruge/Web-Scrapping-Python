@@ -48,6 +48,12 @@ export const QUERIES = {
         seoScore
         internalLinks
         externalLinks
+        goalReport {
+          strategy
+          focusTerms
+          headline
+          matches { type label detail }
+        }
         scraped {
           title
           description

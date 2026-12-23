@@ -1,7 +1,7 @@
 /**
  * Multi-Step Autonomous Agent Orchestrator
  * Defines the visual flowchart blueprint (nodes & edges) and executes
- * the end-to-end scraping + GraphQL synthesis pipeline with per-step telemetry.
+ * a goal-aware scraping + GraphQL synthesis pipeline with per-step telemetry.
  */
 
 import { scrapeWebpage } from './scraper.js';
@@ -9,7 +9,7 @@ import { scrapeWebpage } from './scraper.js';
 export const AGENT_BLUEPRINT = {
   id: 'nexus-scraper-v1',
   name: 'Nexus GraphQL Web Scraping Agent',
-  description: 'Autonomous 5-stage pipeline: URL validation, live DOM scraping, semantic analysis, and GraphQL synthesis.',
+  description: 'Autonomous 5-stage pipeline: URL validation, goal-aware planning, live DOM scraping, semantic analysis, and GraphQL synthesis.',
   nodes: [
     {
       id: 'input',
@@ -27,7 +27,7 @@ export const AGENT_BLUEPRINT = {
       icon: 'cpu',
       x: 280,
       y: 130,
-      description: 'Normalizes URL, validates protocol, and builds the DOM extraction plan.'
+      description: 'Interprets the user goal, selects an extraction strategy, and builds the DOM plan.'
     },
     {
       id: 'scraper',
@@ -45,7 +45,7 @@ export const AGENT_BLUEPRINT = {
       icon: 'sparkles',
       x: 500,
       y: 215,
-      description: 'Computes SEO score, reading time, link ratios, and top keyword density.'
+      description: 'Filters and evaluates scraped data according to the active goal strategy.'
     },
     {
       id: 'synthesizer',
@@ -54,7 +54,7 @@ export const AGENT_BLUEPRINT = {
       icon: 'database',
       x: 740,
       y: 130,
-      description: 'Serializes insights and execution trace into strongly typed GraphQL payloads.'
+      description: 'Serializes goal findings, insights, and execution trace into typed GraphQL payloads.'
     }
   ],
   edges: [
@@ -62,9 +62,16 @@ export const AGENT_BLUEPRINT = {
     { id: 'e2', from: 'planner', to: 'scraper', label: 'Fetch Plan' },
     { id: 'e3', from: 'scraper', to: 'analyzer', label: 'Raw DOM' },
     { id: 'e4', from: 'scraper', to: 'synthesizer', label: 'Entities' },
-    { id: 'e5', from: 'analyzer', to: 'synthesizer', label: 'Metrics' }
+    { id: 'e5', from: 'analyzer', to: 'synthesizer', label: 'Goal Report' }
   ]
 };
+
+const GOAL_STOP_WORDS = new Set([
+  'extraer', 'buscar', 'analizar', 'obtener', 'ver', 'mostrar', 'encontrar', 'dame',
+  'quiero', 'sobre', 'para', 'como', 'todos', 'todas', 'los', 'las', 'del', 'con',
+  'una', 'uno', 'que', 'pagina', 'web', 'sitio', 'datos', 'informacion', 'agente',
+  'extract', 'find', 'search', 'analyze', 'get', 'show', 'from', 'with', 'page', 'site'
+]);
 
 const runHistory = [];
 
@@ -78,7 +85,153 @@ function computeSeoScore(scraped) {
   return Math.min(100, score);
 }
 
-export async function runScrapingAgent({ url, goal = 'Extract structured insights and SEO telemetry' }) {
+function planFromGoal(goal) {
+  const lower = goal.toLowerCase();
+  const focusTerms = lower
+    .replace(/[^a-z0-9áéíóúñü\s]/gi, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !GOAL_STOP_WORDS.has(w));
+
+  if (/\b(imagen|imagenes|imágenes|foto|fotos|image|images|media|img)\b/.test(lower)) {
+    return {
+      strategy: 'MEDIA_EXTRACTION',
+      tasks: ['DOM_IMAGES', 'ALT_TEXT_AUDIT', 'ASSET_URLS'],
+      focusTerms
+    };
+  }
+  if (/\b(enlace|enlaces|link|links|url|urls|externo|externos|interno|internos)\b/.test(lower)) {
+    return {
+      strategy: 'LINK_DISCOVERY',
+      tasks: ['HYPERLINK_GRAPH', 'INTERNAL_VS_EXTERNAL', 'ANCHOR_TEXTS'],
+      focusTerms
+    };
+  }
+  if (/\b(seo|meta|metadatos|titulo|título|encabezado|encabezados|h1|h2|audit)\b/.test(lower)) {
+    return {
+      strategy: 'SEO_AUDIT',
+      tasks: ['META_TAGS', 'HEADINGS_HIERARCHY', 'SEO_SCORING'],
+      focusTerms
+    };
+  }
+  if (focusTerms.length > 0) {
+    return {
+      strategy: 'KEYWORD_SEARCH',
+      tasks: ['TARGET_TERM_SCAN', 'HEADING_MATCHING', 'LINK_MATCHING'],
+      focusTerms
+    };
+  }
+  return {
+    strategy: 'FULL_ANALYSIS',
+    tasks: ['DOM_METADATA', 'HEADINGS_TREE', 'HYPERLINK_GRAPH', 'KEYWORD_FREQUENCY'],
+    focusTerms: []
+  };
+}
+
+function buildGoalReport(plan, scraped, seoScore) {
+  const { strategy, focusTerms } = plan;
+
+  if (strategy === 'MEDIA_EXTRACTION') {
+    const matches = scraped.images.slice(0, 12).map((img) => ({
+      type: 'IMAGE',
+      label: img.alt || 'Sin atributo alt',
+      detail: img.src
+    }));
+    return {
+      strategy,
+      focusTerms,
+      headline: `Se detectaron ${scraped.images.length} imágenes en la página objetivo.`,
+      matches
+    };
+  }
+
+  if (strategy === 'LINK_DISCOVERY') {
+    const wantExternal = focusTerms.some((t) => t.startsWith('extern'));
+    const wantInternal = focusTerms.some((t) => t.startsWith('intern'));
+    const filtered = scraped.links.filter((l) => {
+      if (wantExternal && !wantInternal) return l.isExternal;
+      if (wantInternal && !wantExternal) return !l.isExternal;
+      return true;
+    });
+    const matches = filtered.slice(0, 12).map((l) => ({
+      type: l.isExternal ? 'EXTERNAL_LINK' : 'INTERNAL_LINK',
+      label: l.text,
+      detail: l.href
+    }));
+    const scopeLabel = wantExternal && !wantInternal ? 'externos' : wantInternal && !wantExternal ? 'internos' : 'totales';
+    return {
+      strategy,
+      focusTerms,
+      headline: `Se encontraron ${filtered.length} enlaces ${scopeLabel} relevantes para tu objetivo.`,
+      matches
+    };
+  }
+
+  if (strategy === 'SEO_AUDIT') {
+    const checks = [
+      {
+        type: scraped.title.length >= 10 ? 'SEO_OK' : 'SEO_WARN',
+        label: `Título (${scraped.title.length} caracteres)`,
+        detail: scraped.title
+      },
+      {
+        type: !scraped.description.startsWith('No meta') ? 'SEO_OK' : 'SEO_WARN',
+        label: 'Meta Description',
+        detail: scraped.description
+      },
+      {
+        type: scraped.headings.some((h) => h.level === 'H1') ? 'SEO_OK' : 'SEO_WARN',
+        label: 'Encabezado H1',
+        detail: scraped.headings.find((h) => h.level === 'H1')?.text || 'No se encontró ningún H1.'
+      }
+    ];
+    return {
+      strategy,
+      focusTerms,
+      headline: `Auditoría SEO completada: puntuación ${seoScore}/100 con ${scraped.headings.length} encabezados.`,
+      matches: checks
+    };
+  }
+
+  if (strategy === 'KEYWORD_SEARCH') {
+    const matches = [];
+    for (const h of scraped.headings) {
+      if (focusTerms.some((t) => h.text.toLowerCase().includes(t))) {
+        matches.push({ type: h.level, label: h.text, detail: 'Coincidencia en encabezado' });
+      }
+    }
+    for (const l of scraped.links) {
+      if (focusTerms.some((t) => l.text.toLowerCase().includes(t) || l.href.toLowerCase().includes(t))) {
+        matches.push({ type: 'LINK', label: l.text, detail: l.href });
+      }
+    }
+    for (const k of scraped.keywords) {
+      if (focusTerms.some((t) => k.word.includes(t) || t.includes(k.word))) {
+        matches.push({ type: 'KEYWORD', label: k.word, detail: `${k.count} apariciones en el texto` });
+      }
+    }
+    return {
+      strategy,
+      focusTerms,
+      headline: matches.length
+        ? `Se encontraron ${matches.length} coincidencias para [${focusTerms.join(', ')}].`
+        : `No hubo coincidencias exactas para [${focusTerms.join(', ')}] en esta página; se muestran métricas generales.`,
+      matches: matches.slice(0, 12)
+    };
+  }
+
+  return {
+    strategy: 'FULL_ANALYSIS',
+    focusTerms: [],
+    headline: `Análisis completo de "${scraped.title}": ${scraped.wordCount} palabras, ${scraped.headings.length} encabezados y ${scraped.links.length} enlaces.`,
+    matches: scraped.headings.slice(0, 6).map((h) => ({
+      type: h.level,
+      label: h.text,
+      detail: 'Encabezado principal'
+    }))
+  };
+}
+
+export async function runScrapingAgent({ url, goal = 'Extraer estructura DOM, enlaces y métricas SEO' }) {
   const runId = `run_${Date.now().toString(36)}`;
   const startedAt = new Date().toISOString();
   const totalStart = performance.now();
@@ -86,29 +239,29 @@ export async function runScrapingAgent({ url, goal = 'Extract structured insight
 
   // Step 1: Input & Goal
   const s1Start = performance.now();
-  const cleanGoal = goal.trim() || 'Extract structured insights and SEO telemetry';
+  const cleanGoal = (goal || '').trim() || 'Extraer estructura DOM, enlaces y métricas SEO';
   steps.push({
     nodeId: 'input',
     name: 'Trigger & Goal',
     status: 'completed',
     durationMs: Math.max(1, Math.round(performance.now() - s1Start)),
-    summary: `Accepted target "${url}" with goal: "${cleanGoal}".`
+    summary: `Objetivo recibido: "${cleanGoal}" para ${url}.`
   });
 
-  // Step 2: Planner Agent
+  // Step 2: Planner Agent (Goal-aware)
   const s2Start = performance.now();
   let normalizedUrl = url.trim();
   if (!/^https?:\/\//i.test(normalizedUrl)) {
     normalizedUrl = `https://${normalizedUrl}`;
   }
   const parsed = new URL(normalizedUrl);
-  const planTasks = ['DOM_METADATA', 'HEADINGS_TREE', 'HYPERLINK_GRAPH', 'KEYWORD_FREQUENCY'];
+  const plan = planFromGoal(cleanGoal);
   steps.push({
     nodeId: 'planner',
     name: 'Planner Agent',
     status: 'completed',
     durationMs: Math.max(2, Math.round(performance.now() - s2Start)),
-    summary: `Validated host "${parsed.hostname}". Scheduled ${planTasks.length} extraction tasks.`
+    summary: `Estrategia: ${plan.strategy} en "${parsed.hostname}". Tareas: ${plan.tasks.join(', ')}.`
   });
 
   // Step 3: Web Scraper
@@ -119,21 +272,21 @@ export async function runScrapingAgent({ url, goal = 'Extract structured insight
     name: 'Web Scraper',
     status: 'completed',
     durationMs: Math.max(5, Math.round(performance.now() - s3Start)),
-    summary: `Fetched (${scraped.mode.toUpperCase()}) HTTP ${scraped.statusCode}: ${scraped.headings.length} headings, ${scraped.links.length} links, ${scraped.images.length} images.`
+    summary: `Fetch (${scraped.mode.toUpperCase()}) HTTP ${scraped.statusCode}: ${scraped.headings.length} encabezados, ${scraped.links.length} enlaces, ${scraped.images.length} imágenes.`
   });
 
-  // Step 4: Semantic Analyzer
+  // Step 4: Semantic Analyzer (Executes Goal Report)
   const s4Start = performance.now();
   const seoScore = computeSeoScore(scraped);
   const internalLinks = scraped.links.filter((l) => !l.isExternal).length;
   const externalLinks = scraped.links.filter((l) => l.isExternal).length;
-  const topKeyword = scraped.keywords[0]?.word || 'none';
+  const goalReport = buildGoalReport(plan, scraped, seoScore);
   steps.push({
     nodeId: 'analyzer',
     name: 'Semantic Analyzer',
     status: 'completed',
     durationMs: Math.max(2, Math.round(performance.now() - s4Start)),
-    summary: `SEO Score: ${seoScore}/100 · ${scraped.wordCount} words (~${scraped.readingTimeMin} min read) · Top keyword: "${topKeyword}".`
+    summary: `${goalReport.headline}`
   });
 
   // Step 5: GraphQL Synthesizer
@@ -144,7 +297,7 @@ export async function runScrapingAgent({ url, goal = 'Extract structured insight
     name: 'GraphQL Synthesizer',
     status: 'completed',
     durationMs: Math.max(1, Math.round(performance.now() - s5Start)),
-    summary: `Packaged typed AgentRun payload in ${totalDurationMs}ms.`
+    summary: `Respuesta GraphQL (${plan.strategy}) empaquetada en ${totalDurationMs}ms.`
   });
 
   const result = {
@@ -158,6 +311,7 @@ export async function runScrapingAgent({ url, goal = 'Extract structured insight
     seoScore,
     internalLinks,
     externalLinks,
+    goalReport,
     scraped,
     steps
   };
