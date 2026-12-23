@@ -110,3 +110,31 @@ mutation RunScrapingAgent($url: String!, $goal: String) {
 ## Licencia
 
 MIT
+---
+
+## Soporte de Web Scraping y Análisis de Datos en Python
+
+El proyecto incluye una suite de apoyo en `python/` con **BeautifulSoup4**, **Scrapy** y **Pandas**:
+
+```text
+python/
+├── requirements.txt      # beautifulsoup4, requests, scrapy, pandas
+├── bs4_scraper.py        # Scraper con BeautifulSoup4 + exportación JSON/CSV
+├── scrapy_spider.py      # Spider de Scrapy ejecutable con runspider
+└── data_analysis.py      # Análisis de datos (SEO, enlaces, imágenes y métricas Pandas)
+```
+
+### Instalación y uso (Python)
+
+```bash
+pip install -r python/requirements.txt
+
+# 1. Scraping con BeautifulSoup4
+python python/bs4_scraper.py https://example.com
+
+# 2. Scraping con Scrapy
+scrapy runspider python/scrapy_spider.py -a url=https://example.com -O python/output/scrapy_data.json
+
+# 3. Análisis de Datos sobre los resultados extraídos
+python python/data_analysis.py python/output/bs4_data.json
+```
