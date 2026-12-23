@@ -23,7 +23,8 @@ const els = {
   insightsContent: document.getElementById('insightsContent'),
   graphqlOutput: document.getElementById('graphqlOutput'),
   schemaOutput: document.getElementById('schemaOutput'),
-  historyContent: document.getElementById('historyContent')
+  historyContent: document.getElementById('historyContent'),
+  exportCsvBtn: document.getElementById('exportCsvBtn')
 };
 
 const flowchart = new AgentFlowchart({
@@ -35,6 +36,41 @@ const flowchart = new AgentFlowchart({
   badgeEl: document.getElementById('flowStateBadge')
 });
 
+
+let sessionRuns = [];
+
+function exportSessionCsv() {
+  if (!sessionRuns.length) return;
+  const headers = [
+    'timestamp', 'url', 'goal', 'strategy', 'mode',
+    'seo_score', 'word_count', 'headings_count',
+    'links_count', 'internal_links', 'external_links', 'duration_ms'
+  ];
+  const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const rows = sessionRuns.map((r) => [
+    r.startedAt,
+    r.url,
+    r.goal,
+    r.goalReport?.strategy || 'FULL_ANALYSIS',
+    r.mode,
+    r.seoScore,
+    r.scraped?.wordCount ?? 0,
+    r.scraped?.headings?.length ?? 0,
+    r.scraped?.links?.length ?? 0,
+    r.internalLinks ?? 0,
+    r.externalLinks ?? 0,
+    r.totalDurationMs
+  ].map(escapeCsv).join(','));
+
+  const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'nexus_agent_results.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
 function escapeHtml(str = '') {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -203,6 +239,8 @@ async function handleRunAgent(event) {
     const data = await graphqlRequest(QUERIES.RUN_AGENT_MUTATION, { url, goal });
     const run = data.runAgent;
 
+    sessionRuns.unshift(run);
+    els.exportCsvBtn.disabled = false;
     await flowchart.animateExecution(run.steps);
     renderKPIs(run);
     renderInsights(run);
@@ -226,6 +264,7 @@ async function init() {
   setupTabs();
   setupPresets();
   els.form.addEventListener('submit', handleRunAgent);
+  els.exportCsvBtn.addEventListener('click', exportSessionCsv);
 
   try {
     const data = await graphqlRequest(QUERIES.GET_INITIAL_STATE);

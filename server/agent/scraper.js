@@ -43,6 +43,36 @@ function extractMeta(html, name) {
   return decodeEntities(match ? (match[1] || match[2] || '') : '');
 }
 
+function extractAllMetaTags(html) {
+  const tags = [];
+  const seen = new Set();
+  const regex = /<meta\b[^>]*>/gi;
+  let match;
+
+  while ((match = regex.exec(html)) !== null && tags.length < 40) {
+    const tag = match[0];
+    const nameMatch = tag.match(/(?:name|property|http-equiv)=["']([^"']+)["']/i);
+    const contentMatch = tag.match(/content=["']([^"']*)["']/i);
+    const charsetMatch = tag.match(/charset=["']([^"']+)["']/i);
+
+    let key = '';
+    let value = '';
+    if (charsetMatch) {
+      key = 'charset';
+      value = charsetMatch[1];
+    } else if (nameMatch) {
+      key = nameMatch[1].trim();
+      value = decodeEntities(contentMatch ? contentMatch[1] : '');
+    }
+
+    if (key && !seen.has(`${key}:${value}`)) {
+      seen.add(`${key}:${value}`);
+      tags.push({ name: key, content: value || '(vacío)' });
+    }
+  }
+  return tags;
+}
+
 function extractHeadings(html) {
   const headings = [];
   const regex = /<(h[1-3])\b[^>]*>([\s\S]*?)<\/\1>/gi;
@@ -142,6 +172,7 @@ function buildSimulatedScrape(targetUrl, reason) {
     description: `Automated agent extraction preview for ${domain} with structured headings, semantic links, and keyword telemetry.`,
     language: 'en',
     wordCount: 842,
+    plainText: 'Launched in 2015 and updated on 22 de diciembre de 2026. Contact: team@' + domain + '. Pricing starts at $29/month.',
     readingTimeMin: 4,
     headings: [
       { level: 'H1', text: `Welcome to ${domain}` },
@@ -156,6 +187,13 @@ function buildSimulatedScrape(targetUrl, reason) {
       { href: `${parsed.origin}/pricing`, text: 'Pricing & Plans', isExternal: false },
       { href: 'https://graphql.org', text: 'GraphQL Specification', isExternal: true },
       { href: 'https://github.com', text: 'GitHub Repository', isExternal: true }
+    ],
+    metaTags: [
+      { name: 'charset', content: 'UTF-8' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1.0' },
+      { name: 'description', content: 'Automated agent extraction preview for ' + domain + '.' },
+      { name: 'og:title', content: domain + ' — Interactive Web Intelligence Snapshot' },
+      { name: 'robots', content: 'index, follow' }
     ],
     images: [
       { src: `${parsed.origin}/og-image.png`, alt: `${domain} Hero Banner` }
@@ -210,9 +248,11 @@ export async function scrapeWebpage(rawUrl) {
       description,
       language: langMatch ? langMatch[1] : 'unknown',
       wordCount,
+      plainText: plainText.slice(0, 25000),
       readingTimeMin: Math.max(1, Math.round(wordCount / 200)),
       headings: extractHeadings(html),
       links: extractLinks(html, parsedUrl.href),
+      metaTags: extractAllMetaTags(html),
       images: extractImages(html, parsedUrl.href),
       keywords: computeTopKeywords(plainText)
     };

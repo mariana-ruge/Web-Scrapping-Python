@@ -6,6 +6,8 @@
 ![CSS3](https://img.shields.io/badge/CSS3-Glassmorphism-1572B6?style=for-the-badge&logo=css3&logoColor=white)
 ![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-06b6d4?style=for-the-badge)
 
+![Nexus GraphQL Agent Studio](docs/screenshot.png)
+
 **Nexus** es un agente autónomo de **Web Scraping** impulsado por **GraphQL**, con una interfaz visual moderna en **HTML5, CSS3 y JavaScript modular** que genera un **diagrama de flujo interactivo** en tiempo real para visualizar cada etapa del agente.
 
 ---

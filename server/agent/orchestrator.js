@@ -92,6 +92,27 @@ function planFromGoal(goal) {
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !GOAL_STOP_WORDS.has(w));
 
+  if (/\b(fecha|fechas|año|años|date|dates|year|years|cronologia|cronología)\b/.test(lower)) {
+    return {
+      strategy: 'DATE_EXTRACTION',
+      tasks: ['FULL_TEXT_SCAN', 'DATE_REGEX_ENTITY', 'YEAR_CONTEXT_EXTRACTION'],
+      focusTerms
+    };
+  }
+  if (/\b(correo|correos|email|emails|contacto|telefono|teléfono|precio|precios|price|prices)\b/.test(lower)) {
+    return {
+      strategy: 'ENTITY_EXTRACTION',
+      tasks: ['EMAIL_DETECTION', 'PRICE_DETECTION', 'PHONE_DETECTION'],
+      focusTerms
+    };
+  }
+  if (/\b(metadato|metadatos|metadata|meta|og|opengraph|head)\b/.test(lower) && !/\bseo\b/.test(lower)) {
+    return {
+      strategy: 'METADATA_EXTRACTION',
+      tasks: ['ALL_META_TAGS', 'OPEN_GRAPH', 'DOCUMENT_HEAD'],
+      focusTerms
+    };
+  }
   if (/\b(imagen|imagenes|imágenes|foto|fotos|image|images|media|img)\b/.test(lower)) {
     return {
       strategy: 'MEDIA_EXTRACTION',
@@ -129,6 +150,104 @@ function planFromGoal(goal) {
 
 function buildGoalReport(plan, scraped, seoScore) {
   const { strategy, focusTerms } = plan;
+
+  if (strategy === 'DATE_EXTRACTION') {
+    const text = scraped.plainText || '';
+    const matches = [];
+    const seen = new Set();
+    const patterns = [
+      { type: 'FECHA', re: /\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+de\s+\d{4})?\b/gi },
+      { type: 'DATE', re: /\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b/gi },
+      { type: 'ISO_DATE', re: /\b\d{4}-\d{2}-\d{2}\b/g },
+      { type: 'AÑO', re: /\b(?:19\d{2}|20\d{2})\b/g }
+    ];
+
+    for (const { type, re } of patterns) {
+      let m;
+      while ((m = re.exec(text)) !== null && matches.length < 15) {
+        const val = m[0].trim();
+        if (seen.has(val.toLowerCase())) continue;
+        seen.add(val.toLowerCase());
+        const start = Math.max(0, m.index - 45);
+        const end = Math.min(text.length, m.index + val.length + 55);
+        const context = '...' + text.slice(start, end).trim() + '...';
+        matches.push({ type, label: val, detail: context });
+      }
+    }
+
+    if (matches.length < 12 && scraped.plainText) {
+      const sentences = scraped.plainText.split(/(?<=[.!?])\s+/);
+      for (const sentence of sentences) {
+        if (matches.length >= 12) break;
+        if (sentence.length > 20 && focusTerms.some((t) => sentence.toLowerCase().includes(t))) {
+          matches.push({ type: 'TEXTO', label: sentence.slice(0, 120), detail: 'Coincidencia en contenido de la página' });
+        }
+      }
+    }
+    return {
+      strategy,
+      focusTerms,
+      headline: matches.length
+        ? `Se detectaron ${matches.length} fechas y años relevantes dentro del contenido de la web.`
+        : 'No se encontraron fechas o años explícitos en el texto visible de esta página.',
+      matches
+    };
+  }
+
+  if (strategy === 'ENTITY_EXTRACTION') {
+    const text = scraped.plainText || '';
+    const matches = [];
+    const seen = new Set();
+    const patterns = [
+      { type: 'EMAIL', re: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g },
+      { type: 'PRECIO', re: /(?:[$€£]|USD|EUR)\s?\d+(?:[.,]\d{2})?(?:\s?\/\s?\w+)?/gi }
+    ];
+    for (const { type, re } of patterns) {
+      let m;
+      while ((m = re.exec(text)) !== null && matches.length < 15) {
+        const val = m[0].trim();
+        if (seen.has(val.toLowerCase())) continue;
+        seen.add(val.toLowerCase());
+        matches.push({ type, label: val, detail: 'Entidad detectada en el texto de la página' });
+      }
+    }
+    if (matches.length < 12 && scraped.plainText) {
+      const sentences = scraped.plainText.split(/(?<=[.!?])\s+/);
+      for (const sentence of sentences) {
+        if (matches.length >= 12) break;
+        if (sentence.length > 20 && focusTerms.some((t) => sentence.toLowerCase().includes(t))) {
+          matches.push({ type: 'TEXTO', label: sentence.slice(0, 120), detail: 'Coincidencia en contenido de la página' });
+        }
+      }
+    }
+    return {
+      strategy,
+      focusTerms,
+      headline: matches.length
+        ? `Se extrajeron ${matches.length} entidades (correos/precios) del contenido.`
+        : 'No se encontraron correos o precios visibles en esta página.',
+      matches
+    };
+  }
+
+  if (strategy === 'METADATA_EXTRACTION') {
+    const metaTags = scraped.metaTags || [];
+    const matches = [
+      { type: 'TITLE', label: 'title', detail: scraped.title },
+      { type: 'LANG', label: 'html[lang]', detail: scraped.language || 'unknown' },
+      ...metaTags.map((m) => ({
+        type: 'META',
+        label: m.name,
+        detail: m.content
+      }))
+    ];
+    return {
+      strategy,
+      focusTerms,
+      headline: `Se extrajeron ${metaTags.length} etiquetas <meta> (+ título e idioma) de la web.`,
+      matches
+    };
+  }
 
   if (strategy === 'MEDIA_EXTRACTION') {
     const matches = scraped.images.slice(0, 12).map((img) => ({
@@ -207,6 +326,15 @@ function buildGoalReport(plan, scraped, seoScore) {
     for (const k of scraped.keywords) {
       if (focusTerms.some((t) => k.word.includes(t) || t.includes(k.word))) {
         matches.push({ type: 'KEYWORD', label: k.word, detail: `${k.count} apariciones en el texto` });
+      }
+    }
+    if (matches.length < 12 && scraped.plainText) {
+      const sentences = scraped.plainText.split(/(?<=[.!?])\s+/);
+      for (const sentence of sentences) {
+        if (matches.length >= 12) break;
+        if (sentence.length > 20 && focusTerms.some((t) => sentence.toLowerCase().includes(t))) {
+          matches.push({ type: 'TEXTO', label: sentence.slice(0, 120), detail: 'Coincidencia en contenido de la página' });
+        }
       }
     }
     return {
